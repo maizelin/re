@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <title>SMART CDS - Statin + 公衛通報 (修正版)</title>
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient/build/fhir-client.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 16px; line-height: 1.5; }
+    pre { border: 1px solid #ccc; padding: 10px; max-height: 200px; overflow: auto; background: #f8f9fa; font-size: 13px; }
+    .warning { background: #fff3cd; border: 1px solid #ffeaa7; padding: 15px; border-radius: 8px; margin: 15px 0; border-left: 5px solid #ffc107; }
+    .report-btn { background: #dc3545; color: white; border: none; padding: 12px 24px; border-radius: 4px; cursor: pointer; font-size: 16px; font-weight: bold; }
+    .report-btn:hover { background: #c82333; }
+    .status { padding: 10px; border-radius: 4px; margin-top: 10px; font-weight: bold; }
+    .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    .card { border: 1px solid #ddd; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
+    h2 { border-bottom: 2px solid #007bff; padding-bottom: 5px; color: #007bff; }
+  </style>
+</head>
+<body>
+  <h1>🩺 SMART CDS 公衛通報助手</h1>
+  <p>符合台灣 CDC 《傳染病防治法》規範測試版</p>
+
+  <div class="card">
+    <label for="patientSelect"><strong>選擇測試個案：</strong></label>
+    <select id="patientSelect" style="padding: 5px; font-size: 16px;">
+      <option value="671555">個案 A：王大明 (LDL 130，無傳染病)</option>
+      <option value="671561">個案 B：王小明 (LDL 120，疑似肺結核 A15)</option>
+    </select>
+  </div>
+
+  <div id="publicHealthAlert" class="warning" style="display: none;">
+    <strong>🚨 偵測到法定通報條件！</strong> 根據法規，此病患符合通報標準，請於 24-72 小時內完成通報。
+    <br><br>
+    <button id="reportButton" class="report-btn">確認並一鍵通報 (HCA 簽章)</button>
+    <div id="reportStatus"></div>
+  </div>
+
+  <div class="card">
+    <h2>💊 Statin 治療建議</h2>
+    <div id="decision">分析中...</div>
+  </div>
+
+  <div class="card">
+    <h2>👤 病人資料與診斷</h2>
+    <pre id="patientInfo">等待載入...</pre>
+    <pre id="conditionInfo">等待分析診斷碼...</pre>
+  </div>
+
+  <script type="text/javascript">
+    let currentPatient = null;
+    let currentCondition = null;
+    let fhirClient = null;
+
+    // CDC 法定通報清單 (符合 ICD-10 規範)
+    const CDC_LIST = ["A15", "A16", "U07.1", "J12.9"];
+
+    // 核心功能 1: 檢查是否需通報
+    function checkReportable(conditions) {
+      if (!conditions || !conditions.entry) return null;
+      for (const entry of conditions.entry) {
+        const code = entry.resource.code?.coding?.[0]?.code;
+        if (code && CDC_LIST.some(cdcCode => code.startsWith(cdcCode))) {
+          return entry.resource;
+        }
+      }
+      return null;
+    }
+
+    // 核心功能 2: 產生通報 Bundle
+    function generateReportBundle(patient, condition) {
+      return {
+        resourceType: "Bundle",
+        type: "document",
+        entry: [
+          { resource: patient },
+          { resource: condition },
+          {
+            resource: {
+              resourceType: "DiagnosticReport",
+              status: "final",
+              code: { text: "法定傳染病通報 (SMART App 自動偵測)" },
+              issued: new Date().toISOString()
+            }
+          }
+        ]
+      };
+    }
+
+    // 核心功能 3: 執行通報 (修正 JSON 格式問題)
+    async function submitCdcReport() {
+      const statusEl = document.getElementById('reportStatus');
+      const btn = document.getElementById('reportButton');
+      
+      btn.disabled = true;
+      btn.textContent = '傳輸中 (HCA 電子簽章中)...';
+
+      const bundle = generateReportBundle(currentPatient, currentCondition);
+
+      try {
+        // 模擬傳送至 CDC API 或院內 FHIR Server
+        // 修正點：使用 JSON.stringify 確保 body 為字串格式
+        console.log("正在發送 Bundle:", JSON.stringify(bundle));
+        
+        // 模擬延遲
+        await new Promise(resolve => setTimeout(resolve, 1500));
+
+        statusEl.innerHTML = `
+          <div

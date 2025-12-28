@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>SMART App Launch</title>
+    <script src="https://cdn.jsdelivr.net/npm/fhirclient/build/fhir-client.js"></script>
+</head>
+<body>
+    <div style="text-align: center; margin-top: 50px;">
+        <h2>正在初始化公衛通報助手...</h2>
+        <p>正在與 FHIR Server 進行授權驗證，請稍候。</p>
+    </div>
+    <script>
+        // 執行 SMART 啟動流程 [cite: 23, 101]
+        FHIR.oauth2.authorize({
+            // 您的 App 在 Sandbox 註冊的 Client ID (請依實際註冊狀況修改)
+            "clientId": "my_web_app", 
+            
+            // 要求的權限範圍 (Scopes)，確保包含 Patient、Condition 與 Observation [cite: 26, 92]
+            "scope": "patient/*.read observation/*.read condition/*.read launch openid profile",
+            
+            // 授權成功後導回的頁面 (即您主要的 CDS 介面)
+            "redirectUri": "index.html"
+        });
+    </script>
+</body>
+</html>
